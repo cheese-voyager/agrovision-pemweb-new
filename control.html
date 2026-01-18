@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AgroVision — Control panel for drone propeller controls." />
+  <title>AgroVision — Control Panel</title>
+
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    try { tailwind.config = { darkMode: "class" }; } catch (e) {}
+  </script>
+
+  <!-- Global styles -->
+  <link rel="stylesheet" href="css/style.css" />
+
+  <style>
+    .bg-grid {
+      background-image:
+        radial-gradient(circle at 1px 1px, rgba(15, 23, 42, 0.06) 1px, transparent 0);
+      background-size: 20px 20px;
+    }
+  </style>
+
+  <!-- Apply saved theme early (prevents flash) -->
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem("agrovision-theme");
+        const theme = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.classList.toggle("dark", theme === "dark");
+        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.style.colorScheme = theme === "dark" ? "dark" : "light";
+      } catch (e) {}
+    })();
+  </script>
+</head>
+
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/70 bg-white/80 backdrop-blur dark:border-slate-800/70 dark:bg-slate-900/70">
+    <div class="mx-auto max-w-7xl px-4">
+      <div class="flex h-14 items-center justify-between gap-3">
+        <!-- Brand -->
+        <a href="index.html" class="flex items-center gap-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+          <div class="grid h-9 w-9 place-items-center rounded-xl bg-green-600 text-white shadow-sm">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 20A7 7 0 0 1 4 13V7a3 3 0 0 1 3-3h6a7 7 0 0 1 7 7v2a7 7 0 0 1-7 7h-2Z"></path>
+              <path d="M11 20v-8"></path>
+              <path d="M8 12c2 2 5 2 8 2"></path>
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <p class="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">AgroVision</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Drone Soil Monitoring</p>
+          </div>
+        </a>
+
+        <!-- Right side -->
+        <div class="flex items-center gap-2">
+          <!-- Backend status (updated by js/control.js) -->
+          <div class="hidden sm:flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <span id="control-status-dot" class="inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+            <span id="control-status">Control Ready</span>
+          </div>
+
+          <!-- Theme toggle (handled by js/main.js) -->
+          <button type="button" data-theme-toggle
+                  class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  aria-label="Toggle theme">
+            <span class="dark:hidden" aria-hidden="true">
+              <!-- Sun -->
+              <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2"></path><path d="M12 20v2"></path>
+                <path d="M4.93 4.93l1.41 1.41"></path><path d="M17.66 17.66l1.41 1.41"></path>
+                <path d="M2 12h2"></path><path d="M20 12h2"></path>
+                <path d="M4.93 19.07l1.41-1.41"></path><path d="M17.66 6.34l1.41-1.41"></path>
+              </svg>
+            </span>
+            <span class="hidden dark:inline" aria-hidden="true">
+              <!-- Moon -->
+              <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3c.2 0 .4 0 .6.02A7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            </span>
+            <span class="sr-only">Toggle theme</span>
+          </button>
+
+          <a href="settings.html"
+             class="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
+              <path d="M19.4 15a1.8 1.8 0 0 0 .4 2l.1.1a2 2 0 0 1-1.4 3.4 2 2 0 0 1-1.4-.6l-.1-.1a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1 1.7V22a2 2 0 0 1-4 0v-.1a1.8 1.8 0 0 0-1-1.7 1.8 1.8 0 0 0-2 .4l-.1.1A2 2 0 0 1 2.1 19a2 2 0 0 1 .6-1.4l.1-.1a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.7-1H1a2 2 0 0 1 0-4h.1a1.8 1.8 0 0 0 1.7-1 1.8 1.8 0 0 0-.4-2l-.1-.1A2 2 0 0 1 4 2.1a2 2 0 0 1 1.4.6l.1.1a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1-1.7V1a2 2 0 0 1 4 0v.1a1.8 1.8 0 0 0 1 1.7 1.8 1.8 0 0 0 2-.4l.1-.1A2 2 0 0 1 21.9 5a2 2 0 0 1-.6 1.4l-.1.1a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.7 1H23a2 2 0 0 1 0 4h-.1a1.8 1.8 0 0 0-1.7 1Z"></path>
+            </svg>
+            <span>Settings</span>
+          </a>
+
+          <!-- Mobile menu button -->
+          <button id="mobile-menu-button"
+                  class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 shadow-sm hover:bg-slate-50 md:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  aria-label="Open navigation menu">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 6h16"></path>
+              <path d="M4 12h16"></path>
+              <path d="M4 18h16"></path>
+            </svg>
+          </button>
+
+          <!-- Avatar (desktop) -->
+          <div class="hidden md:flex items-center gap-3 pl-2">
+            <div class="text-right leading-tight">
+              <p class="text-xs font-semibold text-slate-800 dark:text-slate-100">Team 05</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Basic Programming</p>
+            </div>
+            <div class="grid h-9 w-9 place-items-center rounded-xl bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21a8 8 0 0 0-16 0"></path>
+                <path d="M12 13a4 4 0 1 0-4-4 4 4 0 0 0 4 4Z"></path>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Menu -->
+  <div id="mobile-menu" class="fixed inset-0 z-50 hidden md:hidden">
+    <button type="button"
+            class="absolute inset-0 h-full w-full bg-black/40"
+            aria-label="Close menu"
+            onclick="document.getElementById('mobile-menu').classList.add('hidden')"></button>
+
+    <div class="absolute left-0 top-0 h-full w-80 max-w-[85vw] bg-white shadow-2xl dark:bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="grid h-9 w-9 place-items-center rounded-xl bg-green-600 text-white">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 20A7 7 0 0 1 4 13V7a3 3 0 0 1 3-3h6a7 7 0 0 1 7 7v2a7 7 0 0 1-7 7h-2Z"></path>
+              <path d="M11 20v-8"></path>
+              <path d="M8 12c2 2 5 2 8 2"></path>
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">AgroVision</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Menu</p>
+          </div>
+        </div>
+        <button type="button"
+                class="rounded-lg border border-slate-200 p-2 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800"
+                aria-label="Close"
+                onclick="document.getElementById('mobile-menu').classList.add('hidden')">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5 text-slate-800 dark:text-slate-100" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"></path>
+            <path d="M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="p-4 text-sm">
+        <a href="index.html" class="flex items-center gap-3 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"></path>
+            <path d="M7 14v4"></path>
+            <path d="M12 10v8"></path>
+            <path d="M17 6v12"></path>
+          </svg>
+          Dashboard
+        </a>
+
+        <a href="control.html" class="mt-1 flex items-center gap-3 rounded-xl bg-green-50 px-3 py-2 font-medium text-green-700 dark:bg-green-900/30 dark:text-green-300">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 21v-7"></path>
+            <path d="M4 10V3"></path>
+            <path d="M12 21v-9"></path>
+            <path d="M12 8V3"></path>
+            <path d="M20 21v-5"></path>
+            <path d="M20 12V3"></path>
+            <path d="M2 14h4"></path>
+            <path d="M10 8h4"></path>
+            <path d="M18 16h4"></path>
+          </svg>
+          Control Panel
+        </a>
+
+        <!-- Master Data -->
+        <a href="master.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h16v6H4z"></path>
+            <path d="M4 14h16v6H4z"></path>
+          </svg>
+          Master Data
+        </a>
+
+        <a href="fields.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s-6-4.35-6-10a6 6 0 1 1 12 0c0 5.65-6 10-6 10Z"></path>
+            <circle cx="12" cy="11" r="2"></circle>
+          </svg>
+          Master Fields
+        </a>
+
+        <a href="live.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 7l-7 5 7 5V7Z"></path>
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+          </svg>
+          Live Camera
+        </a>
+
+        <a href="settings.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
+            <path d="M19.4 15a1.8 1.8 0 0 0 .4 2l.1.1a2 2 0 0 1-1.4 3.4 2 2 0 0 1-1.4-.6l-.1-.1a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1 1.7V22a2 2 0 0 1-4 0v-.1a1.8 1.8 0 0 0-1-1.7 1.8 1.8 0 0 0-2 .4l-.1.1A2 2 0 0 1 2.1 19a2 2 0 0 1 .6-1.4l.1-.1a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.7-1H1a2 2 0 0 1 0-4h.1a1.8 1.8 0 0 0 1.7-1 1.8 1.8 0 0 0-.4-2l-.1-.1A2 2 0 0 1 4 2.1a2 2 0 0 1 1.4.6l.1.1a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1-1.7V1a2 2 0 0 1 4 0v.1a1.8 1.8 0 0 0 1 1.7 1.8 1.8 0 0 0 2-.4l.1-.1A2 2 0 0 1 21.9 5a2 2 0 0 1-.6 1.4l-.1.1a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.7 1H23a2 2 0 0 1 0 4h-.1a1.8 1.8 0 0 0-1.7 1Z"></path>
+          </svg>
+          Settings
+        </a>
+
+        <div class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
+          <p class="font-semibold text-slate-700 dark:text-slate-200">Info</p>
+          <p class="mt-1">Click a propeller card to toggle ON/OFF and check the action log.</p>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="bg-grid dark:bg-none">
+    <div class="mx-auto flex max-w-7xl gap-6 px-4 py-6">
+      <!-- Sidebar -->
+      <aside class="hidden w-64 flex-col gap-4 md:flex">
+        <nav class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <a href="index.html" class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18"></path>
+              <path d="M7 14v4"></path>
+              <path d="M12 10v8"></path>
+              <path d="M17 6v12"></path>
+            </svg>
+            Dashboard
+          </a>
+
+          <a href="control.html" class="mt-1 flex items-center gap-3 rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-green-700 dark:bg-green-900/30 dark:text-green-300">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 21v-7"></path>
+              <path d="M4 10V3"></path>
+              <path d="M12 21v-9"></path>
+              <path d="M12 8V3"></path>
+              <path d="M20 21v-5"></path>
+              <path d="M20 12V3"></path>
+              <path d="M2 14h4"></path>
+              <path d="M10 8h4"></path>
+              <path d="M18 16h4"></path>
+            </svg>
+            Control Panel
+          </a>
+
+          <!-- Master Data -->
+          <a href="master.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16v6H4z"></path>
+              <path d="M4 14h16v6H4z"></path>
+            </svg>
+            Master Data
+          </a>
+
+          <a href="fields.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 21s-6-4.35-6-10a6 6 0 1 1 12 0c0 5.65-6 10-6 10Z"></path>
+              <circle cx="12" cy="11" r="2"></circle>
+            </svg>
+            Master Fields
+          </a>
+
+          <a href="live.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 7l-7 5 7 5V7Z"></path>
+              <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+            </svg>
+            Live Camera
+          </a>
+
+          <a href="settings.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
+              <path d="M19.4 15a1.8 1.8 0 0 0 .4 2l.1.1a2 2 0 0 1-1.4 3.4 2 2 0 0 1-1.4-.6l-.1-.1a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1 1.7V22a2 2 0 0 1-4 0v-.1a1.8 1.8 0 0 0-1-1.7 1.8 1.8 0 0 0-2 .4l-.1.1A2 2 0 0 1 2.1 19a2 2 0 0 1 .6-1.4l.1-.1a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.7-1H1a2 2 0 0 1 0-4h.1a1.8 1.8 0 0 0 1.7-1 1.8 1.8 0 0 0-.4-2l-.1-.1A2 2 0 0 1 4 2.1a2 2 0 0 1 1.4.6l.1.1a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1-1.7V1a2 2 0 0 1 4 0v.1a1.8 1.8 0 0 0 1 1.7 1.8 1.8 0 0 0 2-.4l.1-.1A2 2 0 0 1 21.9 5a2 2 0 0 1-.6 1.4l-.1.1a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.7 1H23a2 2 0 0 1 0 4h-.1a1.8 1.8 0 0 0-1.7 1Z"></path>
+            </svg>
+            Settings
+          </a>
+        </nav>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">Safety Checklist</p>
+          <ul class="mt-3 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+            <li class="flex gap-2">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="mt-0.5 h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+              <span>Ensure the area is safe before turning all propellers ON.</span>
+            </li>
+            <li class="flex gap-2">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="mt-0.5 h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"></path>
+              </svg>
+              <span>Use the action log to verify the latest command.</span>
+            </li>
+            <li class="flex gap-2">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="mt-0.5 h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
+              </svg>
+              <span>If a command fails, check backend connectivity.</span>
+            </li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- Content -->
+      <main class="min-w-0 flex-1 space-y-6">
+        <!-- Page header -->
+        <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">Control Panel</h2>
+              <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                Send commands to control drone propellers via backend.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 12h16"></path>
+                  <path d="M12 4v16"></path>
+                </svg>
+                Click to toggle
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Control Grid -->
+        <section class="grid gap-4 lg:grid-cols-3">
+          <!-- Controls -->
+          <div class="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Propeller Controls</h3>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Current state is synchronized with backend.</p>
+              </div>
+              <span class="hidden sm:inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 21v-7"></path>
+                  <path d="M4 10V3"></path>
+                  <path d="M12 21v-9"></path>
+                  <path d="M12 8V3"></path>
+                  <path d="M20 21v-5"></path>
+                  <path d="M20 12V3"></path>
+                </svg>
+                Manual Toggle
+              </span>
+            </div>
+
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+              <!-- Propeller A -->
+              <button type="button" data-prop="A"
+                      class="prop-btn group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-green-500 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                      aria-pressed="false">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">Propeller A</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Front-left motor</p>
+                  </div>
+                  <span class="rounded-full bg-slate-100 px-2 py-1 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <span class="status-text">OFF</span>
+                  </span>
+                </div>
+                <div class="mt-4 flex items-center justify-between">
+                  <span class="text-xs text-slate-600 dark:text-slate-300">Click to toggle</span>
+                  <span class="text-xs font-medium text-green-700 opacity-0 transition group-hover:opacity-100 dark:text-green-300">Toggle →</span>
+                </div>
+                <div class="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-green-500/10 blur-2xl"></div>
+              </button>
+
+              <!-- Propeller B -->
+              <button type="button" data-prop="B"
+                      class="prop-btn group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-green-500 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                      aria-pressed="false">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">Propeller B</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Front-right motor</p>
+                  </div>
+                  <span class="rounded-full bg-slate-100 px-2 py-1 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <span class="status-text">OFF</span>
+                  </span>
+                </div>
+                <div class="mt-4 flex items-center justify-between">
+                  <span class="text-xs text-slate-600 dark:text-slate-300">Click to toggle</span>
+                  <span class="text-xs font-medium text-green-700 opacity-0 transition group-hover:opacity-100 dark:text-green-300">Toggle →</span>
+                </div>
+                <div class="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-green-500/10 blur-2xl"></div>
+              </button>
+
+              <!-- Propeller C -->
+              <button type="button" data-prop="C"
+                      class="prop-btn group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-green-500 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                      aria-pressed="false">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">Propeller C</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Rear-left motor</p>
+                  </div>
+                  <span class="rounded-full bg-slate-100 px-2 py-1 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <span class="status-text">OFF</span>
+                  </span>
+                </div>
+                <div class="mt-4 flex items-center justify-between">
+                  <span class="text-xs text-slate-600 dark:text-slate-300">Click to toggle</span>
+                  <span class="text-xs font-medium text-green-700 opacity-0 transition group-hover:opacity-100 dark:text-green-300">Toggle →</span>
+                </div>
+                <div class="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-green-500/10 blur-2xl"></div>
+              </button>
+
+              <!-- Propeller D -->
+              <button type="button" data-prop="D"
+                      class="prop-btn group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-green-500 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                      aria-pressed="false">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">Propeller D</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Rear-right motor</p>
+                  </div>
+                  <span class="rounded-full bg-slate-100 px-2 py-1 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <span class="status-text">OFF</span>
+                  </span>
+                </div>
+                <div class="mt-4 flex items-center justify-between">
+                  <span class="text-xs text-slate-600 dark:text-slate-300">Click to toggle</span>
+                  <span class="text-xs font-medium text-green-700 opacity-0 transition group-hover:opacity-100 dark:text-green-300">Toggle →</span>
+                </div>
+                <div class="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-green-500/10 blur-2xl"></div>
+              </button>
+
+              <!-- All Propellers -->
+              <button type="button" id="all-propellers"
+                      class="relative overflow-hidden rounded-2xl bg-green-600 p-5 text-left text-white shadow-sm transition hover:bg-green-700 md:col-span-2">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-sm font-semibold">All Propellers</p>
+                    <p class="mt-1 text-xs text-green-100">Toggle all propellers at once.</p>
+                  </div>
+                  <span class="rounded-full bg-white/15 px-2 py-1 text-[11px]">Bulk Toggle</span>
+                </div>
+
+                <div class="mt-4 flex flex-wrap items-center gap-2">
+                  <span class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"></path>
+                    </svg>
+                    Fast
+                  </span>
+                  <span class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 3v18h18"></path>
+                      <path d="M7 14v4"></path>
+                      <path d="M12 10v8"></path>
+                      <path d="M17 6v12"></path>
+                    </svg>
+                    Auto log
+                  </span>
+                  <span class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
+                    </svg>
+                    Backend
+                  </span>
+                </div>
+
+                <div class="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-white/20 blur-2xl"></div>
+              </button>
+            </div>
+
+            <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
+              <p class="font-semibold text-slate-700 dark:text-slate-200">Note</p>
+              <p class="mt-1">
+                Propeller commands are sent to the backend (<code class="rounded bg-white px-1 py-0.5 dark:bg-slate-900">js/control.js</code>).
+                Check the log for request results.
+              </p>
+            </div>
+          </div>
+
+          <!-- Log -->
+          <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Action Log</h3>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Latest actions appear at the top.</p>
+              </div>
+              <span class="rounded-full bg-slate-100 px-2 py-1 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                Realtime
+              </span>
+            </div>
+
+            <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+              <ul id="log-list" class="space-y-2 max-h-80 overflow-y-auto pr-1 text-xs text-slate-700 dark:text-slate-200">
+                <!-- log items via JS -->
+              </ul>
+
+              <div class="mt-3 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                <span>Tip: try A → B → All</span>
+                <span id="log-hint" class="hidden sm:inline">Scroll to view history</span>
+              </div>
+            </div>
+
+            <div class="mt-4 grid grid-cols-2 gap-3">
+              <a href="index.html"
+                 class="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-3 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+                Back
+              </a>
+              <a href="live.html"
+                 class="inline-flex items-center justify-center rounded-2xl bg-slate-900 px-3 py-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white">
+                Live Camera
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- ✅ ADDED: Drone Control (Real) -->
+        <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
+          <h2 class="text-base font-semibold">Drone Control</h2>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Control panel beneran: pilih drone, set target altitude, start/stop mission.</p>
+
+          <div class="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <label class="text-sm">Select Drone</label>
+              <select id="ctl-drone" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2"></select>
+            </div>
+
+            <div>
+              <label class="text-sm">Select Field</label>
+              <select id="ctl-field" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2"></select>
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <label class="text-sm">Target Altitude: <span id="ctl-alt-label" class="font-semibold">20</span> m</label>
+            <input id="ctl-alt" type="range" min="1" max="80" value="20" class="mt-2 w-full">
+            <button id="btn-set-alt" class="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white dark:bg-slate-200 dark:text-slate-900">
+              Apply Altitude
+            </button>
+          </div>
+
+          <div class="mt-5 flex flex-wrap gap-2">
+            <button id="btn-mission-start" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Start Mission</button>
+            <button id="btn-mission-stop" class="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white">Stop Mission</button>
+            <button id="btn-emergency" class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white">Emergency STOP</button>
+          </div>
+
+          <div class="mt-4">
+            <div class="text-sm font-semibold">Activity Log</div>
+            <pre id="ctl-log" class="mt-2 max-h-48 overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-900"></pre>
+          </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="pb-6 pt-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
+          © <span id="year">2026</span> AgroVision • Team 05 • Control Panel
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const y = document.getElementById("year");
+      if (y) y.textContent = String(new Date().getFullYear());
+    })();
+  </script>
+
+  <!-- Scripts -->
+  <script defer src="js/auth.js"></script>
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/dashboard.js"></script>
+  <script defer src="js/main.js"></script>
+
+  <script defer src="js/control.js"></script>
+  <script defer src="js/control-page.js"></script>
+</body>
+</html>

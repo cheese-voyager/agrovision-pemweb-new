@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AgroVision — Live camera view and soil status." />
+  <title>AgroVision — Live Camera</title>
+
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    try { tailwind.config = { darkMode: "class" }; } catch (e) {}
+  </script>
+
+  <!-- Global styles -->
+  <link rel="stylesheet" href="css/style.css" />
+
+  <style>
+    .bg-grid {
+      background-image:
+        radial-gradient(circle at 1px 1px, rgba(15, 23, 42, 0.06) 1px, transparent 0);
+      background-size: 20px 20px;
+    }
+  </style>
+
+  <!-- Apply saved theme early (prevents flash) -->
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem("agrovision-theme");
+        const theme = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.classList.toggle("dark", theme === "dark");
+        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.style.colorScheme = theme === "dark" ? "dark" : "light";
+      } catch (e) {}
+    })();
+  </script>
+</head>
+
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased dark:bg-slate-900 dark:text-slate-100">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/70 bg-white/80 backdrop-blur dark:border-slate-800/70 dark:bg-slate-900/70">
+    <div class="mx-auto max-w-7xl px-4">
+      <div class="flex h-14 items-center justify-between gap-3">
+        <!-- Brand -->
+        <a href="index.html" class="flex items-center gap-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500">
+          <div class="grid h-9 w-9 place-items-center rounded-xl bg-green-600 text-white shadow-sm">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 20A7 7 0 0 1 4 13V7a3 3 0 0 1 3-3h6a7 7 0 0 1 7 7v2a7 7 0 0 1-7 7h-2Z"></path>
+              <path d="M11 20v-8"></path>
+              <path d="M8 12c2 2 5 2 8 2"></path>
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <p class="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">AgroVision</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Drone Soil Monitoring</p>
+          </div>
+        </a>
+
+        <!-- Right side -->
+        <div class="flex items-center gap-2">
+          <div class="hidden sm:flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <span id="live-status-dot" class="inline-flex h-2 w-2 rounded-full bg-slate-400"></span>
+            <span id="live-status-text">Ready</span>
+          </div>
+
+          <!-- Theme toggle -->
+          <button type="button" data-theme-toggle
+                  class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  aria-label="Toggle theme">
+            <span class="dark:hidden" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2"></path><path d="M12 20v2"></path>
+                <path d="M4.93 4.93l1.41 1.41"></path><path d="M17.66 17.66l1.41 1.41"></path>
+                <path d="M2 12h2"></path><path d="M20 12h2"></path>
+                <path d="M4.93 19.07l1.41-1.41"></path><path d="M17.66 6.34l1.41-1.41"></path>
+              </svg>
+            </span>
+            <span class="hidden dark:inline" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3c.2 0 .4 0 .6.02A7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            </span>
+            <span class="sr-only">Toggle theme</span>
+          </button>
+
+          <a href="settings.html"
+             class="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
+              <path d="M19.4 15a1.8 1.8 0 0 0 .4 2l.1.1a2 2 0 0 1-1.4 3.4 2 2 0 0 1-1.4-.6l-.1-.1a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1 1.7V22a2 2 0 0 1-4 0v-.1a1.8 1.8 0 0 0-1-1.7 1.8 1.8 0 0 0-2 .4l-.1.1A2 2 0 0 1 2.1 19a2 2 0 0 1 .6-1.4l.1-.1a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.7-1H1a2 2 0 0 1 0-4h.1a1.8 1.8 0 0 0 1.7-1 1.8 1.8 0 0 0-.4-2l-.1-.1A2 2 0 0 1 4 2.1a2 2 0 0 1 1.4.6l.1.1a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1-1.7V1a2 2 0 0 1 4 0v.1a1.8 1.8 0 0 0 1 1.7 1.8 1.8 0 0 0 2-.4l.1-.1A2 2 0 0 1 21.9 5a2 2 0 0 1-.6 1.4l-.1.1a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.7 1H23a2 2 0 0 1 0 4h-.1a1.8 1.8 0 0 0-1.7 1Z"></path>
+            </svg>
+            <span>Settings</span>
+          </a>
+
+          <!-- Mobile menu button -->
+          <button id="mobile-menu-button"
+                  class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 shadow-sm hover:bg-slate-50 md:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  aria-label="Open navigation menu">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 6h16"></path>
+              <path d="M4 12h16"></path>
+              <path d="M4 18h16"></path>
+            </svg>
+          </button>
+
+          <!-- Avatar (desktop) -->
+          <div class="hidden md:flex items-center gap-3 pl-2">
+            <div class="text-right leading-tight">
+              <p class="text-xs font-semibold text-slate-800 dark:text-slate-100">Team 05</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Basic Programming</p>
+            </div>
+            <div class="grid h-9 w-9 place-items-center rounded-xl bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21a8 8 0 0 0-16 0"></path>
+                <path d="M12 13a4 4 0 1 0-4-4 4 4 0 0 0 4 4Z"></path>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Menu -->
+  <div id="mobile-menu" class="fixed inset-0 z-50 hidden md:hidden">
+    <button type="button"
+            class="absolute inset-0 h-full w-full bg-black/40"
+            aria-label="Close menu"
+            onclick="document.getElementById('mobile-menu').classList.add('hidden')"></button>
+
+    <div class="absolute left-0 top-0 h-full w-80 max-w-[85vw] bg-white shadow-2xl dark:bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="grid h-9 w-9 place-items-center rounded-xl bg-green-600 text-white">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 20A7 7 0 0 1 4 13V7a3 3 0 0 1 3-3h6a7 7 0 0 1 7 7v2a7 7 0 0 1-7 7h-2Z"></path>
+              <path d="M11 20v-8"></path>
+              <path d="M8 12c2 2 5 2 8 2"></path>
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">AgroVision</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Menu</p>
+          </div>
+        </div>
+        <button type="button"
+                class="rounded-lg border border-slate-200 p-2 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800"
+                aria-label="Close"
+                onclick="document.getElementById('mobile-menu').classList.add('hidden')">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5 text-slate-800 dark:text-slate-100" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"></path>
+            <path d="M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="p-4 text-sm">
+        <a href="index.html" class="flex items-center gap-3 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"></path>
+            <path d="M7 14v4"></path>
+            <path d="M12 10v8"></path>
+            <path d="M17 6v12"></path>
+          </svg>
+          Dashboard
+        </a>
+
+        <a href="control.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 21v-7"></path>
+            <path d="M4 10V3"></path>
+            <path d="M12 21v-9"></path>
+            <path d="M12 8V3"></path>
+            <path d="M20 21v-5"></path>
+            <path d="M20 12V3"></path>
+            <path d="M2 14h4"></path>
+            <path d="M10 8h4"></path>
+            <path d="M18 16h4"></path>
+          </svg>
+          Control Panel
+        </a>
+
+        <!-- ✅ NEW: Master Data (mobile) -->
+        <a href="master.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h16v6H4z"></path>
+            <path d="M4 14h16v6H4z"></path>
+          </svg>
+          Master Data
+        </a>
+
+        <a href="fields.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+          <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 21s-6-4.35-6-10a6 6 0 1 1 12 0c0 5.65-6 10-6 10Z"></path>
+            <circle cx="12" cy="11" r="2"></circle>
+          </svg>
+          Master Fields
+        </a>
+
+        <a href="live.html" class="mt-1 flex items-center gap-3 rounded-xl bg-green-50 px-3 py-2 font-medium text-green-700 dark:bg-green-900/30 dark:text-green-300">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 7l-7 5 7 5V7Z"></path>
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+          </svg>
+          Live Camera
+        </a>
+
+        <a href="settings.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
+            <path d="M19.4 15a1.8 1.8 0 0 0 .4 2l.1.1a2 2 0 0 1-1.4 3.4 2 2 0 0 1-1.4-.6l-.1-.1a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1 1.7V22a2 2 0 0 1-4 0v-.1a1.8 1.8 0 0 0-1-1.7 1.8 1.8 0 0 0-2 .4l-.1.1A2 2 0 0 1 2.1 19a2 2 0 0 1 .6-1.4l.1-.1a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.7-1H1a2 2 0 0 1 0-4h.1a1.8 1.8 0 0 0 1.7-1 1.8 1.8 0 0 0-.4-2l-.1-.1A2 2 0 0 1 4 2.1a2 2 0 0 1 1.4.6l.1.1a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1-1.7V1a2 2 0 0 1 4 0v.1a1.8 1.8 0 0 0 1 1.7 1.8 1.8 0 0 0 2-.4l.1-.1A2 2 0 0 1 21.9 5a2 2 0 0 1-.6 1.4l-.1.1a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.7 1H23a2 2 0 0 1 0 4h-.1a1.8 1.8 0 0 0-1.7 1Z"></path>
+          </svg>
+          Settings
+        </a>
+
+        <div class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
+          <p class="font-semibold text-slate-700 dark:text-slate-200">Info</p>
+          <p class="mt-1">This page can display a live stream and soil metrics from the backend (or local camera).</p>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="bg-grid dark:bg-none">
+    <div class="mx-auto flex max-w-7xl gap-6 px-4 py-6">
+      <!-- Sidebar -->
+      <aside class="hidden w-64 flex-col gap-4 md:flex">
+        <nav class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <a href="index.html" class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18"></path>
+              <path d="M7 14v4"></path>
+              <path d="M12 10v8"></path>
+              <path d="M17 6v12"></path>
+            </svg>
+            Dashboard
+          </a>
+
+          <a href="control.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 21v-7"></path>
+              <path d="M4 10V3"></path>
+              <path d="M12 21v-9"></path>
+              <path d="M12 8V3"></path>
+              <path d="M20 21v-5"></path>
+              <path d="M20 12V3"></path>
+              <path d="M2 14h4"></path>
+              <path d="M10 8h4"></path>
+              <path d="M18 16h4"></path>
+            </svg>
+            Control Panel
+          </a>
+
+          <!-- ✅ NEW: Master Data (desktop sidebar) -->
+          <a href="master.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16v6H4z"></path>
+              <path d="M4 14h16v6H4z"></path>
+            </svg>
+            Master Data
+          </a>
+
+          <a href="fields.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 21s-6-4.35-6-10a6 6 0 1 1 12 0c0 5.65-6 10-6 10Z"></path>
+              <circle cx="12" cy="11" r="2"></circle>
+            </svg>
+            Master Fields
+          </a>
+
+          <a href="live.html" class="mt-1 flex items-center gap-3 rounded-xl bg-green-50 px-3 py-2 text-sm font-semibold text-green-700 dark:bg-green-900/30 dark:text-green-300">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 7l-7 5 7 5V7Z"></path>
+              <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+            </svg>
+            Live Camera
+          </a>
+
+          <a href="settings.html" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
+              <path d="M19.4 15a1.8 1.8 0 0 0 .4 2l.1.1a2 2 0 0 1-1.4 3.4 2 2 0 0 1-1.4-.6l-.1-.1a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1 1.7V22a2 2 0 0 1-4 0v-.1a1.8 1.8 0 0 0-1-1.7 1.8 1.8 0 0 0-2 .4l-.1.1A2 2 0 0 1 2.1 19a2 2 0 0 1 .6-1.4l.1-.1a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.7-1H1a2 2 0 0 1 0-4h.1a1.8 1.8 0 0 0 1.7-1 1.8 1.8 0 0 0-.4-2l-.1-.1A2 2 0 0 1 4 2.1a2 2 0 0 1 1.4.6l.1.1a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1-1.7V1a2 2 0 0 1 4 0v.1a1.8 1.8 0 0 0 1 1.7 1.8 1.8 0 0 0 2-.4l.1-.1A2 2 0 0 1 21.9 5a2 2 0 0 1-.6 1.4l-.1.1a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.7 1H23a2 2 0 0 1 0 4h-.1a1.8 1.8 0 0 0-1.7 1Z"></path>
+            </svg>
+            Settings
+          </a>
+        </nav>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">Quick Guide</p>
+          <ul class="mt-3 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+            <li class="flex gap-2">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
+              </svg>
+              <span>Stream and soil data can come from backend or local camera.</span>
+            </li>
+            <li class="flex gap-2">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-9-9"></path>
+                <path d="M21 3v9h-9"></path>
+              </svg>
+              <span>Use “Refresh Data” to request the latest soil metrics.</span>
+            </li>
+            <li class="flex gap-2">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+                <path d="M7 12h.01"></path>
+                <path d="M11 12h.01"></path>
+                <path d="M15 12h.01"></path>
+              </svg>
+              <span>If stream is offline, check camera permissions / endpoint.</span>
+            </li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- Content -->
+      <main class="min-w-0 flex-1 space-y-6">
+        <!-- Page header -->
+        <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">Live Camera</h2>
+              <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Field view and soil status.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="stream-pill" class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                <span id="stream-pill-dot" class="inline-flex h-2 w-2 rounded-full bg-slate-400"></span>
+                <span id="stream-pill-text">IDLE</span>
+              </span>
+
+              <a href="control.html"
+                 class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 21v-7"></path><path d="M4 10V3"></path><path d="M12 21v-9"></path><path d="M12 8V3"></path>
+                  <path d="M20 21v-5"></path><path d="M20 12V3"></path>
+                  <path d="M2 14h4"></path><path d="M10 8h4"></path><path d="M18 16h4"></path>
+                </svg>
+                Control Panel
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Main grid -->
+        <section class="grid gap-4 lg:grid-cols-3">
+          <!-- Soil Status -->
+          <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Soil Status</h3>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Moisture, temperature, and suitability.</p>
+              </div>
+              <span class="rounded-full bg-slate-100 px-2 py-1 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <span id="soil-last-updated">—</span>
+              </span>
+            </div>
+
+            <div class="mt-4 space-y-4">
+              <!-- Moisture -->
+              <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-600 dark:text-slate-300">Soil Moisture</span>
+                  <span id="live-soil-moisture" class="font-semibold text-slate-900 dark:text-slate-100">--%</span>
+                </div>
+                <div class="mt-3 h-2 w-full rounded-full bg-slate-200 dark:bg-slate-700">
+                  <div id="live-soil-moisture-bar" class="h-2 rounded-full bg-green-500" style="width: 0%;"></div>
+                </div>
+                <p class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Ideal: 40% – 70%</p>
+              </div>
+
+              <!-- Temp + Status -->
+              <div class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-600 dark:text-slate-300">Soil Temperature</span>
+                  <span id="live-soil-temp" class="font-semibold text-slate-900 dark:text-slate-100">--°C</span>
+                </div>
+
+                <div class="mt-3 flex items-center justify-between gap-3 text-xs">
+                  <span class="text-slate-600 dark:text-slate-300">Suitability</span>
+                  <span id="live-soil-status" class="inline-flex items-center px-2 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold dark:bg-slate-800 dark:text-slate-200">--</span>
+                </div>
+              </div>
+
+              <button id="refresh-soil"
+                      class="w-full rounded-2xl bg-green-600 px-4 py-3 text-xs font-semibold text-white shadow-sm hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500">
+                Refresh Data
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Camera / Stream -->
+          <div class="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Farm Overview — Live Camera</h3>
+                <p id="stream-subtitle" class="mt-1 text-xs text-slate-500 dark:text-slate-400">Select a camera, then Start.</p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                  <span id="stream-dot" class="inline-flex h-2 w-2 rounded-full bg-slate-400"></span>
+                  <span id="stream-text">IDLE</span>
+                </span>
+                <span class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 12h16"></path>
+                    <path d="M12 4v16"></path>
+                  </svg>
+                  Data: Backend
+                </span>
+              </div>
+            </div>
+
+            <!-- ✅ Camera Controls (INSIDE BODY + INSIDE CARD) -->
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <select id="camera-select"
+                      class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900">
+                <option value="">Select Camera...</option>
+              </select>
+
+              <select id="camera-res"
+                      class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900">
+                <option value="640x480">640x480</option>
+                <option value="1280x720" selected>1280x720</option>
+                <option value="1920x1080">1920x1080</option>
+              </select>
+
+              <button id="btn-start-cam"
+                      class="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
+                Start Camera
+              </button>
+
+              <button id="btn-stop-cam"
+                      class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-800 dark:bg-slate-900"
+                      disabled>
+                Stop
+              </button>
+            </div>
+
+            <!-- Stream container -->
+            <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/40">
+              <div class="relative aspect-video">
+                <!-- Stream (LOCAL CAMERA) -->
+                <video id="live-stream"
+                       class="absolute inset-0 h-full w-full object-cover hidden"
+                       autoplay
+                       playsinline
+                       muted></video>
+
+                <!-- Placeholder -->
+                <div id="stream-placeholder" class="absolute inset-0 grid place-items-center p-6">
+                  <div class="w-full max-w-lg rounded-2xl border border-dashed border-slate-300 bg-white/70 p-5 text-center shadow-sm backdrop-blur dark:border-slate-600 dark:bg-slate-900/40">
+                    <div class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M23 7l-7 5 7 5V7Z"></path>
+                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                      </svg>
+                    </div>
+                    <p class="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">Camera Not Started</p>
+                    <p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                      Pilih kamera (laptop/USB), lalu klik <span class="font-semibold">Start Camera</span>.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Corner badge -->
+                <div id="stream-badge" class="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/60 px-3 py-1 text-[11px] font-medium text-white">
+                  <span id="stream-badge-dot" class="inline-flex h-2 w-2 rounded-full bg-slate-300"></span>
+                  <span id="stream-badge-text">LOCAL</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom info -->
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+              <div class="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/40">
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Coverage Area</p>
+                <p class="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">Sectors A1–A3</p>
+              </div>
+              <div class="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/40">
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Weather</p>
+                <p id="live-weather" class="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">—</p>
+              </div>
+              <div class="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/40">
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Recommendation</p>
+                <p id="live-reco" class="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">—</p>
+              </div>
+            </div>
+
+            <div class="mt-4 flex flex-wrap gap-2">
+              <a href="index.html"
+                 class="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+                Back to Dashboard
+              </a>
+              <a href="control.html"
+                 class="inline-flex items-center justify-center rounded-2xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white">
+                Open Control Panel
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="pb-6 pt-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
+          © <span id="year">2026</span> AgroVision • Team 05 • Live Camera
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const y = document.getElementById("year");
+      if (y) y.textContent = String(new Date().getFullYear());
+    })();
+  </script>
+
+  <!-- Scripts -->
+  <script defer src="js/auth.js"></script>
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/dashboard.js"></script>
+  <script defer src="js/main.js"></script>
+  <script defer src="js/settings.js"></script>
+  <script defer src="js/live.js"></script>
+</body>
+</html>

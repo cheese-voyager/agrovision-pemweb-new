@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AgroVision — Login</title>
+
+  <!-- Tailwind CDN (untuk tugas OK) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    /* sedikit polish */
+    .card {
+      box-shadow: 0 20px 50px rgba(0,0,0,.08);
+      border: 1px solid rgba(255,255,255,.08);
+      backdrop-filter: blur(10px);
+    }
+    .glow {
+      background: radial-gradient(circle at 30% 20%, rgba(34,197,94,.25), transparent 55%),
+                  radial-gradient(circle at 80% 30%, rgba(59,130,246,.20), transparent 55%),
+                  radial-gradient(circle at 40% 80%, rgba(168,85,247,.18), transparent 55%);
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-slate-950 text-white">
+  <div class="glow min-h-screen flex items-center justify-center px-4 py-10">
+    <div class="w-full max-w-md">
+      <!-- Brand -->
+      <div class="mb-8 text-center">
+        <div class="inline-flex items-center gap-2">
+          <div class="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-400/20 flex items-center justify-center">
+            <span class="text-emerald-300 font-bold">AV</span>
+          </div>
+          <div class="text-left">
+            <h1 class="text-xl font-semibold leading-tight">AgroVision</h1>
+            <p class="text-sm text-slate-300/80">Drone & Field Monitoring Dashboard</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card -->
+      <div class="card rounded-2xl bg-white/5 p-6 md:p-7">
+        <h2 class="text-lg font-semibold">Login</h2>
+        <p class="mt-1 text-sm text-slate-300/80">
+          Masukkan <b>username</b> dan <b>password</b> untuk masuk.
+        </p>
+
+        <!-- Alert -->
+        <div id="alert" class="hidden mt-4 rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-200"></div>
+
+        <!-- Form -->
+        <form id="login-form" class="mt-5 space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-200">Username</label>
+            <input
+              name="username"
+              type="text"
+              autocomplete="username"
+              placeholder="contoh: admin"
+              class="mt-2 w-full rounded-xl bg-slate-900/60 border border-white/10 px-4 py-3 text-sm outline-none focus:border-emerald-400/40 focus:ring-2 focus:ring-emerald-400/20"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-200">Password</label>
+            <input
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              class="mt-2 w-full rounded-xl bg-slate-900/60 border border-white/10 px-4 py-3 text-sm outline-none focus:border-emerald-400/40 focus:ring-2 focus:ring-emerald-400/20"
+              required
+            />
+          </div>
+
+          <button
+            id="btn-login"
+            type="submit"
+            class="w-full rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 active:scale-[0.99] transition"
+          >
+            Sign in
+          </button>
+
+          <!-- Register link (pengganti tip + back) -->
+          <div class="flex items-center justify-end text-xs text-slate-300/80">
+            <a href="register.html" class="hover:text-white underline underline-offset-4">
+              Register
+            </a>
+          </div>
+        </form>
+      </div>
+
+      <!-- Footer -->
+      <p class="mt-6 text-center text-xs text-slate-400/80">
+        © <span id="year"></span> AgroVision
+      </p>
+    </div>
+  </div>
+
+  <script>
+    // tahun otomatis
+    document.getElementById("year").textContent = new Date().getFullYear();
+
+    // kalau sudah login, langsung lempar ke home
+    const TOKEN_KEY = "agrovision-token";
+    if (localStorage.getItem(TOKEN_KEY)) {
+      location.href = "/";
+    }
+
+    const form = document.getElementById("login-form");
+    const alertBox = document.getElementById("alert");
+    const btn = document.getElementById("btn-login");
+
+    function showAlert(msg) {
+      alertBox.textContent = msg;
+      alertBox.classList.remove("hidden");
+    }
+    function hideAlert() {
+      alertBox.classList.add("hidden");
+      alertBox.textContent = "";
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert();
+
+      const fd = new FormData(form);
+      const username = (fd.get("username") || "").toString().trim();
+      const password = (fd.get("password") || "").toString();
+
+      if (!username || !password) {
+        showAlert("Username dan password wajib diisi.");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          showAlert(data.msg || "Login gagal.");
+          return;
+        }
+
+        localStorage.setItem(TOKEN_KEY, data.token);
+        location.href = "/";
+      } catch (err) {
+        showAlert("Gagal konek ke server. Pastikan backend jalan.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign in";
+      }
+    });
+  </script>
+</body>
+</html>
